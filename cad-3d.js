@@ -262,7 +262,7 @@ function linesFrom(prs, z, col) {
 }
 const SKIP2D = ['text', 'mtext', 'dim', 'dimdia', 'dimrad', 'dimang', 'dimord', 'leader', 'hatch', 'xline', 'ray', 'image'];
 function makeObj(e) {
-  if (e.type === 'solid') { const T = solidTris(e); return T.length ? meshFrom(T, solidCol(e), 1) : null; }
+  if (e.type === 'solid') { const T = solidTris(e); return T.length ? meshFrom(T, solidCol(e), e.alpha > 0 && e.alpha < 1 ? e.alpha : 1) : null; } // alpha: 유리처럼 비치는 입체
   const A = archTris(e); if (A) return A.T.length ? meshFrom(A.T, A.col, A.alpha ?? 1) : null;
   if (SKIP2D.includes(e.type)) return null;
   let prs = null; try { prs = primsAny(e); } catch (err) { prs = null; }
