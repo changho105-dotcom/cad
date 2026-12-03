@@ -2562,6 +2562,7 @@ async function srvLoad(id) {
   undoStack = []; redoStack = []; sel.clear(); hist.length = 0;
   save(); srvSaved = JSON.stringify(docData());
   endCmd(); renderFloors(); renderLawBox(); zoomExtents(); showSrvTitle();
+  if (doc.open3D && window.CAD3D) CAD3D.set3D(true, 'swiso', 'shade'); // 3D 모델로 만든 도면은 열자마자 3D로
   addMsg('sys', `서버 도면 「${r.item.title}」을 불러왔습니다 (${r.item.updated_name} · ${r.item.updated_at} 저장).`);
 }
 
