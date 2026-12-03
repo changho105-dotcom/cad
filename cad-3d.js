@@ -535,16 +535,16 @@ function paintCompass3() {
     cp.insertBefore(g, cp.querySelector('.cube'));
   }
   g.setAttribute('transform', `rotate(${rot} 50 50)`);
-  const t = cp.querySelector('.cubet'); if (t) t.textContent = is3D ? (Math.abs(cam3.el) > 80 ? '위' : '3D') : '위';
+  const t = cp.querySelector('.cubet'); if (t) t.textContent = is3D ? (Math.abs(cam3.el) > 80 ? '위' : '3D') : '3D'; // 평면에서는 "누르면 3D"라는 뜻으로 3D 표시
 }
 if (cp) {
   cp.onclick = null;
   const DIRV = { 북:'back', 남:'front', 동:'right', 서:'left' };
   cp.querySelectorAll('.dir').forEach(t => { t.style.cursor = 'pointer'; t.addEventListener('click', ev => { ev.stopPropagation(); set3D(true, DIRV[t.textContent]); }); });
-  const top = ev => { ev.stopPropagation(); if (is3D) set3D(true, 'top'); else zoomExtents(); };
+  const top = ev => { ev.stopPropagation(); if (is3D) set3D(true, 'top'); else set3D(true, 'swiso'); }; // 평면에서 가운데를 누르면 3D로 (전체보기는 Z·A)
   cp.querySelector('.cube').addEventListener('click', top); cp.querySelector('.cubet').addEventListener('click', top);
   cp.addEventListener('dblclick', ev => { ev.stopPropagation(); set3D(true, 'swiso'); });
-  cp.querySelector('title').textContent = '방위 — 북·동·남·서를 누르면 그 방향에서 본 3D 입면, 가운데: 평면/전체 보기, 두 번 누르기: 남서 등각';
+  cp.querySelector('title').textContent = '방위 — 북·동·남·서를 누르면 그 방향에서 본 3D 입면, 가운데: 평면 도면에서는 3D로, 3D에서는 위에서 본 모습, 두 번 누르기: 남서 등각';
   paintCompass3();
 }
 const bZoom = $('#bZoom'); if (bZoom) bZoom.addEventListener('click', ev => { if (is3D) { ev.stopImmediatePropagation(); zoomExt3(); } }, true);
