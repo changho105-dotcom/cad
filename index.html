@@ -184,7 +184,7 @@ aside#aiPanel.hide{display:none}
     <div id="composer">
       <textarea id="q" placeholder="🎤 버튼(F2)을 누르고 말하거나 입력하세요"></textarea>
       <div class="row">
-        <button id="mic" title="음성 입력 (F2)">🎤</button>
+        <button id="mic" title="음성 입력 (F2) — 누르면 듣기 시작, 쉬어도 계속 듣고, 다시 누르면 끝내고 보냄">🎤</button>
         <button id="bAttach" title="PDF·이미지 도면 첨부">📎</button>
         <input type="file" id="file" accept="image/png,image/jpeg,image/webp,image/gif,application/pdf" hidden>
         <span id="attachName"></span>
@@ -219,7 +219,7 @@ aside#aiPanel.hide{display:none}
     <option value="claude-opus-5-5">Opus 5.5 (복잡한 도면)</option>
     <option value="claude-haiku-5-5">Haiku 5.5 (가장 빠름·저렴)</option>
   </select>
-  <label><input id="sAuto" type="checkbox"> 말이 끝나면 자동으로 보내기</label>
+  <label><input id="sAuto" type="checkbox"> 🎤를 다시 눌러 말을 끝내면 바로 보내기 (끄면 글을 확인한 뒤 「보내기」)</label>
   <label for="sAlias">단축키 (한 줄에 하나, 단축키=명령)</label>
   <textarea id="sAlias"></textarea>
   <div class="hint">사용 가능한 명령: LINE, PLINE, CIRCLE, ARC, RECTANG, ERASE, MOVE, COPY, ROTATE, MIRROR, SCALE, OFFSET, DIMLINEAR, DIMALIGNED, DIMDIAMETER, DIMRADIUS, DIMTXT, TEXT, DIST, AREA, LIST, ID, PROPERTIES, SELECTALL, ZOOM, UNDO, REDO</div>
@@ -1384,24 +1384,36 @@ $('#file').onchange = e => {
 
 /* ---------- voice ---------- */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-let rec = null, recOn = false;
+// 말을 천천히·쉬어 가며 해도 끊기지 않게: 🎤(F2)를 다시 누를 때까지 계속 듣고, 그때 보냄.
+// 브라우저가 침묵·시간 제한으로 듣기를 끝내도 사용자가 끄지 않았으면 이어서 다시 듣는다.
+let rec = null, recOn = false, wantMic = false;
 function toggleMic() {
   if (!SR) { addMsg('err', '이 브라우저는 음성 인식을 지원하지 않습니다. 크롬이나 엣지에서 열어 주세요.'); return; }
-  if (recOn) { rec.stop(); return; }
-  rec = new SR(); rec.lang = 'ko-KR'; rec.interimResults = true; rec.continuous = false;
+  if (wantMic) { wantMic = false; if (rec) rec.stop(); return; } // 두 번째 누름 = 말 끝 → onend에서 보냄
+  wantMic = true;
   let finalText = '';
   const before = qEl.value ? qEl.value.trim() + ' ' : '';
-  rec.onresult = ev => {
-    let interim = '';
-    for (let i = ev.resultIndex; i < ev.results.length; i++) { const r = ev.results[i]; if (r.isFinal) finalText += r[0].transcript; else interim += r[0].transcript; }
-    qEl.value = before + finalText + interim;
+  const listen = () => {
+    rec = new SR(); rec.lang = 'ko-KR'; rec.interimResults = true; rec.continuous = true;
+    rec.onresult = ev => {
+      let interim = '';
+      for (let i = ev.resultIndex; i < ev.results.length; i++) { const r = ev.results[i]; if (r.isFinal) finalText += r[0].transcript + ' '; else interim += r[0].transcript; }
+      qEl.value = (before + finalText + interim).replace(/\s+/g, ' ').trimStart();
+    };
+    rec.onerror = ev => {
+      if (ev.error === 'no-speech' || ev.error === 'aborted') return; // 쉬는 동안은 오류 아님 — onend에서 다시 듣기
+      wantMic = false;
+      addMsg('err', ev.error === 'not-allowed' ? '마이크 권한이 막혀 있습니다. 주소창 왼쪽 아이콘에서 마이크를 허용해 주세요.' : '음성 인식 오류: ' + ev.error);
+    };
+    rec.onend = () => {
+      if (wantMic) { try { listen(); return; } catch { wantMic = false; } } // 아직 말하는 중 — 이어서 듣기
+      recOn = false; $('#mic').classList.remove('rec'); setPrompt();
+      if (settings.autoSend && finalText.trim()) send();
+    };
+    rec.start(); recOn = true; $('#mic').classList.add('rec');
   };
-  rec.onerror = ev => {
-    if (ev.error === 'no-speech' || ev.error === 'aborted') return;
-    addMsg('err', ev.error === 'not-allowed' ? '마이크 권한이 막혀 있습니다. 주소창 왼쪽 아이콘에서 마이크를 허용해 주세요.' : '음성 인식 오류: ' + ev.error);
-  };
-  rec.onend = () => { recOn = false; $('#mic').classList.remove('rec'); if (settings.autoSend && finalText.trim()) send(); };
-  rec.start(); recOn = true; $('#mic').classList.add('rec');
+  listen();
+  status('듣는 중… 천천히 말씀하세요. 다 말한 뒤 🎤(F2)를 다시 누르면 보냅니다');
 }
 $('#mic').onclick = toggleMic;
 
