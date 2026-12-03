@@ -957,6 +957,7 @@ cmdEl.addEventListener('keydown', e => {
   if (e.isComposing || e.keyCode === 229) { if (go || e.code === 'Enter' || e.code === 'NumpadEnter' || (e.code === 'Space' && !(cmd && cmd.rawText))) imeSubmit = true; return; }
   if (go) { e.preventDefault(); if (performance.now() - imeDoneAt < 150 && !cmdEl.value.trim()) return; submitCmdBox(); } // 조합 끝에 따라오는 같은 Enter는 한 번만
   else if (e.key === 'Escape') { cmdEl.value = ''; cancel(); }
+  else if (e.key === 'Delete' && !cmdEl.value) { e.preventDefault(); eraseSelection(); } // 명령칸에 있어도 Delete = 선택 지우기
 });
 function cancel() { if (cmd) { endCmd(); status('*취소*'); } else { sel.clear(); setPrompt(); draw(); } }
 const typing = () => { const a = document.activeElement; return a && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && a !== cmdEl) || a.tagName === 'SELECT' || a.closest('dialog') || a.closest('#menubar')); };
@@ -975,7 +976,13 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape') { cancel(); return; }
   if (e.key === 'Delete') { eraseSelection(); return; }
   if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); submitInput(''); return; }
-  if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) cmdEl.focus();
+  // 한/영이 한글일 때는 글자 대신 'Process'(keyCode 229)로 들어옴 — 그래도 명령칸으로 보내야 한글이 먹음
+  if ((e.key.length === 1 || e.key === 'Process' || e.keyCode === 229) && !e.ctrlKey && !e.metaKey && !e.altKey) cmdEl.focus();
+});
+// 도면(2D·3D 화면)을 마우스로 누른 뒤에는 명령칸이 바로 받도록 — 오토캐드처럼 아무 때나 쳐도 한글·영문이 들어감(터치는 키보드가 뜨므로 제외)
+document.addEventListener('pointerup', e => {
+  if (e.pointerType !== 'mouse' || document.querySelector('dialog[open]') || typing()) return;
+  if (e.target && e.target.tagName === 'CANVAS') cmdEl.focus({ preventScroll:true });
 });
 function setOrtho(v) { orthoOn = v; $('#tOrtho').classList.toggle('on', v); status(v ? '직교 켜짐' : '직교 꺼짐'); }
 function setSnap(v) { snapOn = v; $('#tSnap').classList.toggle('on', v); status(v ? '스냅 켜짐' : '스냅 꺼짐'); }
