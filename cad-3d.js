@@ -261,7 +261,31 @@ function linesFrom(prs, z, col) {
   return ls;
 }
 const SKIP2D = ['text', 'mtext', 'dim', 'dimdia', 'dimrad', 'dimang', 'dimord', 'leader', 'hatch', 'xline', 'ray', 'image'];
+/* 세운 그림(decal): 캐노피 앞면·주유기처럼 세로 면에 사진·그림을 붙임.
+   x1,y1→x2,y2 = 그림 밑변(평면 좌표), z = 층 바닥에서 밑변까지, h = 그림 높이(mm), off = 면에서 띄우는 거리(기본 5),
+   img = doc.images 의 이름(여러 개가 같은 그림을 나눠 씀) 또는 data URL.
+   보는 쪽 = x1→x2 진행 방향의 오른쪽(그쪽에서 보면 x1이 왼쪽). 뒤에서는 보이지 않음. */
+const texCache = new Map();
+function decalTex(src) {
+  let t = texCache.get(src);
+  if (!t) { t = new THREE.TextureLoader().load(src, () => req()); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; texCache.set(src, t); }
+  return t;
+}
+function decalObj(e) {
+  const src = (doc.images || {})[e.img] || (/^data:image\//.test(e.img || '') ? e.img : null);
+  const dx = e.x2 - e.x1, dy = e.y2 - e.y1, L = Math.hypot(dx, dy);
+  if (!src || !L || !(e.h > 0)) return null;
+  const nx = dy / L, ny = -dx / L, o = e.off ?? 5, z0 = lvZ(e.floor) + (e.z || 0), z1 = z0 + e.h;
+  const a = [e.x1 + nx * o, e.y1 + ny * o], b = [e.x2 + nx * o, e.y2 + ny * o];
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute([a[0], a[1], z0, b[0], b[1], z0, b[0], b[1], z1, a[0], a[1], z0, b[0], b[1], z1, a[0], a[1], z1], 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1], 2));
+  const m = new THREE.MeshBasicMaterial({ map:decalTex(src), transparent:true, side:THREE.FrontSide, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-2 });
+  const mesh = new THREE.Mesh(g, m); mesh.userData.kind = 'decal';
+  return mesh;
+}
 function makeObj(e) {
+  if (e.type === 'decal') return decalObj(e);
   if (e.type === 'solid') { const T = solidTris(e); return T.length ? meshFrom(T, solidCol(e), e.alpha > 0 && e.alpha < 1 ? e.alpha : 1) : null; } // alpha: 유리처럼 비치는 입체
   const A = archTris(e); if (A) return A.T.length ? meshFrom(A.T, A.col, A.alpha ?? 1) : null;
   if (SKIP2D.includes(e.type)) return null;

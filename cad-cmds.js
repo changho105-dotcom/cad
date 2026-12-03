@@ -114,6 +114,7 @@ function primsAny(e, depth = 0) {
     case 'spline': pl(splinePts(e.pts, e.closed), e.closed); break;
     case 'xline': case 'ray': { const u = [Math.cos(e.ang * D2R), Math.sin(e.ang * D2R)], L = 1e7, a = e.type === 'ray' ? [e.x, e.y] : [e.x - u[0] * L, e.y - u[1] * L]; P.push({ k:'pl', pts:[a, [e.x + u[0] * L, e.y + u[1] * L]], nb:true }); break; }
     case 'point': P.push({ k:'pt', p:[e.x, e.y] }); break;
+    case 'decal': pl([[e.x1, e.y1], [e.x2, e.y2]]); break; // 세운 그림: 평면에서는 붙는 면의 밑선만
     case 'donut': P.push({ k:'ring', c:[e.cx, e.cy], ri:e.ri || 0, ro:e.ro }); break;
     case 'hatch': { // 해치 무늬는 계산이 많아 경계·패턴이 같으면 다시 쓰기
       const sig = `${e.pts.length}|${e.pts[0]}|${e.pts[e.pts.length - 1]}|${(e.holes || []).length}|${e.pat}|${e.sc}|${e.ang}`, ca = primCache.get(e);
