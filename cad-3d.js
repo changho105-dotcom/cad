@@ -234,7 +234,8 @@ function lineCol(e) {
   if (light() && lum(c) > 0.75) c = '#1a1a1a'; else if (!light() && lum(c) < 0.15) c = '#e8e8e8';
   return c;
 }
-function solidCol(e) { const c = e.color || (LAYERS[e.layer] || LAYERS['0']).color; return (lum(c) > 0.85 || lum(c) < 0.1) ? '#b9c6d3' : c; }
+// 직접 지정한 색(e.color)은 흰색·검은색도 그대로. 레이어 기본색이 너무 밝거나 어두울 때만 회청색으로 바꿈(배경에 묻히지 않게)
+function solidCol(e) { if (e.color) return e.color; const c = (LAYERS[e.layer] || LAYERS['0']).color; return (lum(c) > 0.85 || lum(c) < 0.1) ? '#b9c6d3' : c; }
 const edgeCol = () => light() ? '#1f2328' : '#dfe5eb';
 
 function meshFrom(T, col, alpha) {
