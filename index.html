@@ -1244,11 +1244,12 @@ function applyAI(inp, opts = {}) {
   if ((inp.levels || []).length || inp.cur != null) renderFloors();
   const rm = new Set(inp.remove || []);
   if (rm.size) { doc.ents = doc.ents.filter(e => !rm.has(e.id)); rm.forEach(id => sel.delete(id)); }
-  let changed = 0, added = 0;
+  let changed = 0, added = 0, failed = 0;
   for (const m of inp.modify || []) {
-    const e = m && findEnt(m.id); if (!e) continue;
+    const e = m && findEnt(m.id); if (!e) { failed++; continue; }
     const merged = sanitize({ ...e, ...m, type:e.type });
     if (merged) { Object.keys(e).forEach(k => { if (k !== 'id') delete e[k]; }); Object.assign(e, merged); changed++; }
+    else failed++;
   }
   const refs = {}; // AI가 add에 붙인 ref 이름 → 새 id (같은 응답의 ops에서 씀)
   for (const a of inp.add || []) { const e = sanitize(a); if (e) { addEnt(e); added++; if (a.ref) refs[String(a.ref)] = e.id; } }
@@ -1263,7 +1264,7 @@ function applyAI(inp, opts = {}) {
   }
   save();
   if (inp.clear || wasEmpty || oldBox) zoomExtents(); else draw();
-  return { added, changed, removed:rm.size, ignored:ignored + (opsR ? opsR.skipped : 0), ops:opsR };
+  return { added, changed, failed, removed:rm.size, ignored:ignored + (opsR ? opsR.skipped : 0), ops:opsR };
 }
 const round3 = (k, v) => typeof v === 'number' ? Math.round(v * 1000) / 1000 : v;
 
@@ -1302,7 +1303,7 @@ async function send(textArg, retry = 0, opts = {}) {
     dimTxt:doc.dimTxt, levels:doc.levels, cur:doc.cur,
     site: doc.site ? { addr:doc.site.addr, area:doc.site.area ?? doc.site.areaCalc, uname:doc.site.uname, 건폐율한도:doc.site.coverage, 용적률한도:doc.site.floor, 접한도로:doc.site.narrowestRoad, 후퇴선:doc.site.setbacks } : null,
     현재법규계산: doc.site ? { 건축면적:+lawNow.cover.toFixed(2), 연면적:+lawNow.far.toFixed(2), 건폐율:lawNow.coverPct == null ? null : +lawNow.coverPct.toFixed(2), 용적률:lawNow.farPct == null ? null : +lawNow.farPct.toFixed(2) } : null,
-    blocks:Object.keys(doc.blocks || {}), 화면:screenState(), ents:doc.ents }, round3); // blocks: INSERT에 쓸 수 있는 블록 이름
+    blocks:Object.keys(doc.blocks || {}), 그림:Object.keys(doc.images || {}), 화면:screenState(), ents:doc.ents }, round3); // 그림: decal의 img로 쓸 수 있는 이름 // blocks: INSERT에 쓸 수 있는 블록 이름
   const content = [];
   if (att) content.push(att.kind === 'pdf'
     ? { type:'document', source:{ type:'base64', media_type:'application/pdf', data:att.data } }
@@ -1357,6 +1358,7 @@ async function send(textArg, retry = 0, opts = {}) {
     const msg = tu.input.message || '완료했습니다.';
     addMsg('ai', msg, `${sec}초 · 추가 ${r.added} · 수정 ${r.changed} · 삭제 ${r.removed}` + (r.ops ? ` · 명령 ${r.ops.done}` : '') + (r.ignored ? ` · 기존 도면 보호로 무시한 수정·삭제 ${r.ignored}` : ''));
     if (r.ops && r.ops.errors.length) addMsg('err', '실행하지 못한 명령: ' + r.ops.errors.join(' / '));
+    if (r.failed) addMsg('err', `AI가 보낸 수정 ${r.failed}건은 값이 맞지 않아 반영하지 못했습니다. 다시 말해 주세요.`);
     hist.push({ role:'user', content:(att ? `[첨부: ${att.name}] ` : '') + userText }, { role:'assistant', content:msg });
     // 법규 자동 재계산: 한도를 넘으면 그 결과를 AI에게 돌려줘서 스스로 고치게 함(최대 2회). 따라 그리기(참고 도면 추가)는 제외
     const lw = calcLaw();

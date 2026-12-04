@@ -145,6 +145,7 @@ window.dxfPrims = (prs, w, l) => {
 };
 const san0 = window.extSanitize;
 window.extSanitize = a => {
+  if (a && a.type === 'decal') return sanDecal(a);
   if (!a || a.type !== 'solid') return san0(a);
   const n = k => (a[k] != null && a[k] !== '' && Number.isFinite(+a[k])) ? +a[k] : null;
   let kind = ['box', 'ext', 'cyl', 'sph'].includes(a.kind) ? a.kind : (Array.isArray(a.pts) ? 'ext' : 'cyl');
@@ -153,6 +154,8 @@ window.extSanitize = a => {
   if (a.floor != null && lvOf(String(a.floor))) e.floor = String(a.floor);
   if (a.tag && typeof a.tag === 'string') e.tag = a.tag;
   if (typeof a.color === 'string' && /^#[0-9a-f]{6}$/i.test(a.color)) e.color = a.color;
+  if (n('alpha') != null && n('alpha') > 0 && n('alpha') < 1) e.alpha = n('alpha'); // 유리 등 비침 — AI가 고쳐도 지워지지 않게
+  if (typeof a.name === 'string' && a.name) e.name = a.name;
   if (kind === 'box' || kind === 'ext') {
     let pts = (Array.isArray(a.pts) ? a.pts : []).map(p => Array.isArray(p) && Number.isFinite(+p[0]) && Number.isFinite(+p[1]) ? [+p[0], +p[1]] : null).filter(Boolean);
     if (pts.length < 3 && [n('x'), n('y'), n('w'), n('d')].every(v => v != null)) pts = [[n('x'), n('y')], [n('x') + n('w'), n('y')], [n('x') + n('w'), n('y') + n('d')], [n('x'), n('y') + n('d')]];
@@ -164,9 +167,31 @@ window.extSanitize = a => {
   if (kind !== 'sph') { const h = n('h'); e.h = h != null && h !== 0 ? h : lvTop(e.floor) - lvZ(e.floor || doc.cur); if (e.h < 0) { e.z = (e.z || 0) + e.h; e.h = -e.h; if (kind === 'cyl' && e.r2 != null) [e.r, e.r2] = [e.r2, e.r]; } }
   return e;
 };
+// 세운 그림(decal) 검사 — 예전엔 검사기가 없어서 AI가 보낸 그림 추가·수정이 전부 버려졌음
+function sanDecal(a) {
+  const n = k => (a[k] != null && a[k] !== '' && Number.isFinite(+a[k])) ? +a[k] : null;
+  if (['x1', 'y1', 'x2', 'y2'].some(k => n(k) == null) || !(n('h') > 0)) return null;
+  if (n('x1') === n('x2') && n('y1') === n('y2')) return null;
+  const img = typeof a.img === 'string' ? a.img : '';
+  if (!((doc.images || {})[img] || /^data:image\//.test(img))) return null; // 도면에 있는 그림 이름만
+  const e = { type:'decal', layer:LAYERS[a.layer] ? a.layer : '0', x1:n('x1'), y1:n('y1'), x2:n('x2'), y2:n('y2'), z:n('z') ?? 0, h:n('h'), img };
+  if (n('off') != null) e.off = n('off');
+  if (typeof a.name === 'string' && a.name) e.name = a.name;
+  if (a.floor != null && lvOf(String(a.floor))) e.floor = String(a.floor);
+  if (a.tag && typeof a.tag === 'string') e.tag = a.tag;
+  return e;
+}
 {
   const IT = TOOL.input_schema.properties.add.items.properties;
   if (!IT.type.enum.includes('solid')) IT.type.enum.push('solid');
+  if (!IT.type.enum.includes('decal')) IT.type.enum.push('decal');
+  IT.img = { type:'string' }; IT.alpha = { type:'number' }; IT.name = IT.name || { type:'string' };
+  window.SYS_EXTRA += `
+[세운 그림] type:'decal' — 캐노피·주유기 같은 세로 면에 붙인 그림(SK CI 등). 3D 화면에서만 그림이 보이고 평면에서는 밑선만 보인다.
+- 필드: x1,y1→x2,y2=그림 밑변(평면 좌표 mm), z=층 바닥에서 밑변까지 높이, h=그림 높이, img=그림 이름(현재 도면 state의 '그림' 목록 중 하나, 새 그림은 만들 수 없음), off=면에서 띄우는 거리(기본 5).
+- 보이는 쪽 = x1→x2 진행 방향의 오른쪽. 그림이 뒤집혀 보이거나 반대편에서 안 보이면 x1,y1과 x2,y2를 맞바꾼다.
+- 옮기기·늘리기·높이 바꾸기·다른 그림으로 바꾸기 → modify(id + 바뀐 필드). 같은 그림을 다른 면에 더 붙이기 → add. 빼기 → remove.
+- 입체의 비침은 alpha(0~1, 유리 0.45 정도), 이름은 name. 색은 color(#rrggbb).`;
   for (const k of ['ext', 'cyl', 'sph']) if (!IT.kind.enum.includes(k)) IT.kind.enum.push(k);
   IT.z = { type:'number' }; IT.r2 = { type:'number' }; IT.color = { type:'string' };
   window.SYS_EXTRA += `
