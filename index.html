@@ -966,12 +966,13 @@ document.addEventListener('keydown', e => {
   if (e.key === 'F2') { e.preventDefault(); toggleMic(); return; }
   if (e.key === 'F8') { e.preventDefault(); setOrtho(!orthoOn); return; }
   if (e.key === 'F3') { e.preventDefault(); setSnap(!snapOn); return; }
+  // Ctrl+S 는 AI 입력창·글자칸에 있어도 서버 저장 (예전엔 그냥 넘어가서 저장이 안 되거나 브라우저 '페이지 저장'이 떴음)
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 's') { e.preventDefault(); srvSave(false); return; }
   if (typing()) return;
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); return; }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') { e.preventDefault(); selectAll(); return; }
   if ((e.ctrlKey || e.metaKey) && e.key === '1') { e.preventDefault(); startCmd('PROPERTIES'); return; }
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); srvSave(false); return; }
   if (document.activeElement === cmdEl) return;
   if (e.key === 'Escape') { cancel(); return; }
   if (e.key === 'Delete') { eraseSelection(); return; }
